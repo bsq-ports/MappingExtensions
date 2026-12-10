@@ -5,13 +5,13 @@ MAKEFLAGS += -j
 sinclude makefile.user
 
 CXX := $(NDK)/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-linux-android26
-CXXFLAGS := -std=c++20 -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -fdeclspec \
-	-Weverything -Wno-c++98-compat -Wno-pre-c++20-compat-pedantic -Wno-switch-enum -Werror -pedantic-errors \
+CXXFLAGS := -std=c++26 -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -fdeclspec \
+	-Wall -Wextra -DNEED_UNSAFE_CSHARP \
 	-isystem extern/includes/libil2cpp/il2cpp/libil2cpp -isystem extern/includes/bs-cordl/include -isystem extern/includes/fmt/fmt/include \
 	-isystem extern/includes -isystem extern/includes/libil2cpp/il2cpp/external/baselib/Include \
 	-isystem extern/includes/libil2cpp/il2cpp/external/baselib/Platforms/Android/Include -DUNITY_2021 -DHAS_CODEGEN -DFMT_HEADER_ONLY
 LDFLAGS = -static-libstdc++ -shared -Wl,--no-undefined,--gc-sections,--fatal-warnings \
-	-Lextern/libs -l:$(notdir $(wildcard extern/libs/libbeatsaber-hook*.so)) -lsongcore -lpaper2_scotland2 -lsl2 -llog
+	-Lextern/libs -lbeatsaber-hook -lsongcore -lflamingo -lpaper2_scotland2 -lsl2 -llog
 ifdef BUILD_DEBUG
 CXXFLAGS += -Og
 LDFLAGS += -Og -g
@@ -26,28 +26,28 @@ OBJDIR := .obj/unknown
 ndk:
 	$(error Android NDK path not set)
 endif
-FILES := src/main.cpp .obj/And64InlineHook.cpp
+FILES := src/main.cpp
 OBJS := $(FILES:%=$(OBJDIR)/%.o)
 
 qmod: MappingExtensions.qmod
 
-libmappingextensions.so: $(OBJS) | ndk
+libmappingextensions.so: $(OBJS) extern/libs/libflamingo.so | ndk
 	@echo "[cxx $@]"
-	$(CXX) $(LDFLAGS) $(OBJS) -o "$@"
+	$(CXX) $(OBJS) $(LDFLAGS) -o "$@"
 
-$(OBJDIR)/.obj/%.cpp.o: CXXFLAGS += -w -isystem extern/includes/beatsaber-hook/shared/inline-hook
+extern/libs/libflamingo.so: | extern
+	@if [ ! -f "$@" ]; then \
+		curl --fail --silent --show-error --location 'https://github.com/QuestPackageManager/Flamingo/releases/download/v1.3.1/libflamingo.so' -o "$@.tmp" && \
+		printf '%s  %s\n' 'abcc56510d337c6a4634709401e107836ea4c32d92085a87fe6f5223fe225340' "$@.tmp" | sha256sum --check --status && \
+		mv "$@.tmp" "$@"; \
+	fi
+
 $(OBJDIR)/%.cpp.o: %.cpp extern makefile | ndk
 	@echo "[cxx $(notdir $@)]"
 	@mkdir -p "$(@D)"
 	$(CXX) $(CXXFLAGS) -c "$<" -o "$@" -MMD -MP
 
-extern/includes/bs-cordl/include/version.txt extern/includes/beatsaber-hook/shared/inline-hook/And64InlineHook.cpp: extern
-.obj/And64InlineHook.cpp: extern/includes/beatsaber-hook/shared/inline-hook/And64InlineHook.cpp
-	@echo "[sed $(notdir $@)]"
-	@mkdir -p "$(@D)"
-	sed 's/__attribute__((visibility("default")))//' $< > $@
-
-.obj/mod.json: extern/includes/bs-cordl/include/version.txt makefile
+.obj/mod.json: makefile
 	@echo "[printf $(notdir $@)]"
 	@mkdir -p "$(@D)"
 	printf "{\n\
@@ -57,41 +57,45 @@ extern/includes/bs-cordl/include/version.txt extern/includes/beatsaber-hook/shar
 		\"name\": \"Mapping Extensions\",\n\
 		\"id\": \"MappingExtensions\",\n\
 		\"author\": \"StackDoubleFlow, rxzz0, & rcelyte\",\n\
-		\"version\": \"0.25.3\",\n\
+		\"version\": \"0.25.5\",\n\
 		\"packageId\": \"com.beatgames.beatsaber\",\n\
 		\"packageVersion\": \"%s\",\n\
-		\"description\": \"This adds a host of new things you can do with your maps as a mapper, and allows you to play said maps as a player. An update of the port of the PC original mod by Kyle 1413. Previously maintained by zoller27osu.\",\n\
+		\"description\": \"This adds a host of new things you can do with your maps as a mapper, and allows you to play said maps as a player. Quest port for Beat Saber 1.45.3. Original PC mod by Kyle 1413, with Quest contributions from zoller27osu, StackDoubleFlow, rxzz0, and rcelyte.\",\n\
 		\"coverImage\": \"cover.jpg\",\n\
 		\"dependencies\": [\n\
 			{\n\
-				\"version\": \"^6.4.2\",\n\
+				\"version\": \"^9.4.3\",\n\
 				\"id\": \"beatsaber-hook\",\n\
-				\"downloadIfMissing\": \"https://github.com/QuestPackageManager/beatsaber-hook/releases/download/v6.4.2/beatsaber-hook.qmod\"\n\
+				\"downloadIfMissing\": \"https://github.com/QuestPackageManager/beatsaber-hook/releases/download/v9.4.3/beatsaber-hook.qmod\"\n\
 			}, {\n\
-				\"version\": \"^4.6.4\",\n\
+				\"version\": \"^4.8.0\",\n\
 				\"id\": \"paper2_scotland2\",\n\
-				\"downloadIfMissing\": \"https://github.com/Fernthedev/paperlog/releases/download/v4.6.4/paper2_scotland2.qmod\"\n\
+				\"downloadIfMissing\": \"https://github.com/Fernthedev/paperlog/releases/download/v4.8.0/paper2_scotland2.qmod\"\n\
 			}, {\n\
-				\"version\": \"^1.1.24\",\n\
+				\"version\": \"^1.3.1\",\n\
+				\"id\": \"flamingo\",\n\
+				\"downloadIfMissing\": \"https://github.com/QuestPackageManager/Flamingo/releases/download/v1.3.1/flamingo.qmod\"\n\
+			}, {\n\
+				\"version\": \"^1.3.7\",\n\
 				\"id\": \"songcore\",\n\
-				\"downloadIfMissing\": \"https://github.com/raineio/Quest-SongCore/releases/download/v1.1.24/SongCore.qmod\"\n\
+				\"downloadIfMissing\": \"https://github.com/raineio/Quest-SongCore/releases/download/v1.3.7/SongCore.qmod\"\n\
 			}\n\
 		],\n\
 		\"lateModFiles\": [\"libmappingextensions.so\"]\n\
-	}" "$$(cat $<)" > .obj/mod.json
+	}" "1.45.3_30054" > .obj/mod.json
 
-MappingExtensions.qmod: cover.jpg libmappingextensions.so .obj/mod.json
+MappingExtensions.qmod: cover.jpg LICENSE libmappingextensions.so .obj/mod.json
 	@echo "[zip $@]"
 	zip -j "$@" $^
 
 extern: qpm.json
 	@echo "[qpm restore]"
-	qpm-rust restore
+	qpm restore
 
 clean:
 	@echo "[cleaning]"
 	rm -rf .obj/ extern/ include/ MappingExtensions.qmod libmappingextensions.so
-	qpm-rust clear || true
+	qpm clear || true
 
 .PHONY: clean ndk qmod
 
